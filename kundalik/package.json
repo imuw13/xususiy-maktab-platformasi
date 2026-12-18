@@ -1,6 +1,6 @@
 {
   "name": "kundalik",
-  "version": "51.0.0",
+  "version": "52.0.0",
   "private": true,
   "description": "Maktab elektron kundaligi: baholar, davomat, dars jadvali, BSB/CHSB, hisobotlar",
   "main": "server.js",

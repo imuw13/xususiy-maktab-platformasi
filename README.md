@@ -44,3 +44,18 @@ node tests/ui.test.js            # brauzer (Playwright kerak)
 3. Keyingi: xmp.bsbchsb, kontrakt/maosh/stipendiya to'lovlarini xmp.bank ga ko'chirish, asosiy serverdan eski Karta/MyID oynalarini olib tashlash.
 
 Asosiy Kundalikning o'z yo'riqnomasi: `kundalik/README.md`.
+
+
+## v52: to'liq platforma
+
+| Sayt | Yo'l | Vazifa |
+|---|---|---|
+| xmp.id | `/id` | Yagona ID (hamma saytda bir xil profil). Kundalik uchun yaratilgan ID, haqiqiy MyID emas |
+| xmp.bank | `/bank` | Kundalik uchun bank (haqiqiy emas). Karta faqat ID bilan; Kundalik va boshqa xizmatlardagi to'lovlar |
+| xmp.psixalogik | `/psixologik` | Majburiy psixologik test (eslatma + banner), imtihon markazi, sertifikat va oliygoh imtihonlari |
+| xmp.bsbchsb | `/bsbchsb` | Onlayn BSB/CHSB: ID ni o'quvchi hisobiga bir marta bog'laydi; savollar Kundalikdagi mavzulardan tayyorlangan imtihondan; ball avtomatik bahoga tushadi |
+| Boshqaruv | `/boshqaruv` | Egasi uchun: kim, nima qildi, qachon, xatolar, faol bo'lmaganlar |
+
+- Platforma ishlayotganda Kundalikdagi `MyID`, `Psixologik so'rov`, `Fan imtihoni` oynalari yashiriladi.
+- Ichki API `/api/platform/*` faqat `x-platform-key` bilan ishlaydi (shlyuz `/internal/` ni ham yopadi).
+- Hali ko'chirilmagan: Kundalik ichidagi shartnoma/maosh/stipendiya to'lovlari eski maktab kartalarida qoladi.

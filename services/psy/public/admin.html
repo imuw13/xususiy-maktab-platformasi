@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Psixolog va imtihon boshqaruvi</title><link rel="stylesheet" href="_shared/base.css"></head>
+<body><div class="wrap wide" id="app"></div>
+<script src="_shared/ui.js"></script>
+<script>
+const TK='xmp_psyadm_token';let tab='ov',SUBJ=[];
+window.onAuthLost=()=>loginV();
+function loginV(){$('#app').innerHTML=`<div class="wrap"><h1>Psixolog va imtihon boshqaruvi</h1><div class="card"><label>Parol</label><input id="p" type="password"><button id="go">Kirish</button></div></div>`;
+ const go=async()=>{try{const j=await api('admin/login',{pass:$('#p').value});store.set(TK,j.token);main()}catch(e){toast(e.message,1)}};$('#go').onclick=go;$('#p').onkeydown=e=>{if(e.key==='Enter')go()}}
+function main(){$('#app').innerHTML=`<div class="row"><h1>Psixolog va imtihon boshqaruvi</h1><div class="fit"><button class="sec" id="out">Chiqish</button></div></div><div class="tabs">${[['ov','Umumiy'],['ty','Imtihon turlari'],['rs','Natijalar va sertifikatlar']].map(([k,n])=>`<button data-t="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')}</div><div id="body"></div>`;
+ $('#out').onclick=()=>{store.set(TK,'');loginV()};$$('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;main()});(tab==='ov'?ov:tab==='ty'?ty:rs)().catch(e=>toast(e.message,1))}
+async function ov(){const j=await api('admin/overview',undefined,TK);
+ $('#body').innerHTML=`<div class="grid"><div class="stat"><span class="mu">ID lar</span><b>${j.total}</b></div><div class="stat"><span class="mu">Topshirgan</span><b class="ok">${j.done}</b></div><div class="stat"><span class="mu">Topshirmagan</span><b class="${j.notDoneCount?'bad':''}">${j.notDoneCount}</b></div><div class="stat"><span class="mu">E\u2019tibor belgisi</span><b class="${j.alerts.length?'bad':''}">${j.alerts.length}</b></div></div>
+ <div class="card"><h3>E\u2019tibor belgisi bor (tezda gaplashing)</h3><table>${j.alerts.map(a=>`<tr><td><b>${esc(a.name)}</b><div class="mu">${esc(a.xid)} \u00b7 ${esc(a.role)} \u00b7 ${dt(a.at)}</div></td><td><button class="sec" data-v="${esc(a.xid)}">Natija</button> <button class="sec" data-d="${esc(a.xid)}">Hal qilindi</button></td></tr>`).join('')||'<tr><td class="mu">Yo\u2018q</td></tr>'}</table></div>
+ <div class="card scroll"><h3>Topshirmaganlar</h3><table><tr><th>Ism<th>ID<th>Telefon</tr>${j.notDone.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.xid)}</td><td>${esc(u.phone)}</td></tr>`).join('')}</table></div>`;
+ $$('[data-d]').forEach(b=>b.onclick=async()=>{await api('admin/resolve',{xid:b.dataset.d},TK);ov()});
+ $$('[data-v]').forEach(b=>b.onclick=async()=>{try{const r=(await api('admin/result/'+b.dataset.v,undefined,TK)).result,f=r.form;
+  alert(r.summary.scales.map(x=>x.name+': '+x.v+'%').join('\n')+'\n\n'+Object.entries(r.self||{}).map(([k,v])=>((f.self.find(s=>s[0]===k)||[])[1]||k)+': '+v).join('\n')+Object.entries(r.txt||{}).map(([k,v])=>'\n'+k+': '+v).join(''))}catch(e){toast(e.message,1)}})}
+async function ty(){const j=await api('admin/ex',undefined,TK);SUBJ=j.subjects;
+ $('#body').innerHTML=`<div class="card"><h3>Yangi imtihon turi</h3><div class="row"><div><label>Turi</label><select id="k"><option value="sertifikat">Sertifikat</option><option value="oliygoh">Oliygoh</option></select></div><div><label>Nomi (masalan: Matematika o\u2018qituvchisi, TDPU qabul)</label><input id="n"></div></div>
+ <label>Fanlar (har fandan alohida test)</label><div class="row">${SUBJ.map(s=>`<label class="fit"><input type="checkbox" data-s="${esc(s)}" style="width:auto"> ${esc(s)}</label>`).join('')}</div>
+ <div class="row"><div><label>Savol/fan (1\u201310)</label><input id="ps" value="10"></div><div><label>O\u2018tish bali</label><input id="pb" value="60"></div><div><label>Narxi (so\u2018m)</label><input id="pr" value="0"></div><div><label>Muddat (oy, 0=cheksiz)</label><input id="vm" value="36"></div><div><label>Vaqt (daq)</label><input id="tm" value="60"></div><div><label>Qayta topshirish (kun)</label><input id="rd" value="3"></div></div>
+ <label><input type="checkbox" id="f1" style="width:auto"> Birinchi urinish bepul</label><label>Izoh</label><input id="ds"><button id="sv">Saqlash</button></div>
+ <div class="card scroll"><table><tr><th>Nomi<th>Tur<th>Fanlar<th>Narx<th>O\u2018tish<th>Holat</tr>${j.types.map(t=>`<tr><td>${esc(t.name)}</td><td>${esc(t.kind)}</td><td>${esc(t.subjects.join(', '))}</td><td>${som(t.price)}${t.free1?' (1-si bepul)':''}</td><td>${t.passScore}</td><td>${t.active?'<span class="pill okk">faol</span>':'<span class="pill">o\u2018chiq</span>'} <button class="sec" data-tg="${esc(t.id)}">${t.active?'O\u2018chirish':'Yoqish'}</button></td></tr>`).join('')}</table></div>`;
+ $('#sv').onclick=async()=>{try{await api('admin/ex/type',{kind:$('#k').value,name:$('#n').value,subjects:$$('[data-s]').filter(x=>x.checked).map(x=>x.dataset.s),perSub:$('#ps').value,passScore:$('#pb').value,price:$('#pr').value,validMonths:$('#vm').value,timeMin:$('#tm').value,retryDays:$('#rd').value,free1:$('#f1').checked,desc:$('#ds').value},TK);toast('Saqlandi');ty()}catch(e){toast(e.message,1)}};
+ $$('[data-tg]').forEach(b=>b.onclick=async()=>{const t=j.types.find(x=>x.id===b.dataset.tg);try{await api('admin/ex/type',Object.assign({},t,{active:!t.active}),TK);ty()}catch(e){toast(e.message,1)}})}
+async function rs(){const j=await api('admin/ex',undefined,TK);
+ $('#body').innerHTML=`<div class="card scroll"><h3>Sertifikatlar</h3><table><tr><th>ID<th>Egasi<th>Nomi<th>Ball<th>Holat<th></tr>${j.certs.map(c=>`<tr><td><b>${esc(c.id)}</b></td><td>${esc(c.owner)}<div class="mu">${esc(c.xid)}</div></td><td>${esc(c.name)}</td><td>${c.score}</td><td>${esc(c.status)}</td><td><button class="sec" data-rv="${esc(c.id)}" data-u="${c.revoked?1:0}">${c.revoked?'Tiklash':'Bekor qilish'}</button></td></tr>`).join('')||'<tr><td class="mu">Yo\u2018q</td></tr>'}</table></div>
+ <div class="card scroll"><h3>Oxirgi imtihonlar</h3><table><tr><th>Vaqt<th>ID<th>Imtihon<th>Ball<th>Natija</tr>${j.results.map(r=>`<tr><td class="mu">${dt(r.end)}</td><td>${esc(r.xid)}</td><td>${esc(r.type)}</td><td>${r.total}</td><td>${r.pass?'<span class="pill okk">o\u2018tdi</span>':'<span class="pill err">o\u2018tmadi</span>'}</td></tr>`).join('')}</table></div>`;
+ $$('[data-rv]').forEach(b=>b.onclick=async()=>{if(!confirm('Sertifikat holati o\u2018zgartirilsinmi?'))return;await api('admin/ex/revoke',{id:b.dataset.rv,undo:b.dataset.u==='1'},TK);rs()})}
+store.get(TK)?main():loginV();
+</script></body></html>

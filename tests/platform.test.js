@@ -2,11 +2,11 @@
 /* Platforma sinovi: boshqaruv, xmp.id, xmp.bank va shlyuz birga ishga tushiriladi.  node tests/platform.test.js */
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..'), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'plat-'));
-const KEY = 'test-key-' + Math.random().toString(36).slice(2), GW = 4100, P = { control: 4110, id: 4111, bank: 4112 };
+const KEY = 'test-key-' + Math.random().toString(36).slice(2), GW = 4100, P = { control: 4110, id: 4111, bank: 4112, psy: 4113 };
 const procs = []; let failed = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failed++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const env = x => Object.assign({}, process.env, { PLATFORM_KEY: KEY, HOST: '127.0.0.1', CONTROL_URL: 'http://127.0.0.1:' + P.control, ID_URL: 'http://127.0.0.1:' + P.id, BANK_URL: 'http://127.0.0.1:' + P.bank, MAIN_URL: 'http://127.0.0.1:4199', OWNER_PASSWORD: 'ownerpass12345', ID_ADMIN_PASSWORD: 'idadminpass123', BANK_ADMIN_PASSWORD: 'bankadminpass1' }, x);
+const env = x => Object.assign({}, process.env, { PLATFORM_KEY: KEY, HOST: '127.0.0.1', CONTROL_URL: 'http://127.0.0.1:' + P.control, ID_URL: 'http://127.0.0.1:' + P.id, BANK_URL: 'http://127.0.0.1:' + P.bank, PSY_URL: 'http://127.0.0.1:' + P.psy, PSY_ADMIN_PASSWORD: 'psyadminpass12', MAIN_URL: 'http://127.0.0.1:4199', OWNER_PASSWORD: 'ownerpass12345', ID_ADMIN_PASSWORD: 'idadminpass123', BANK_ADMIN_PASSWORD: 'bankadminpass1' }, x);
 const start = (f, e) => { const c = spawn(process.execPath, [path.join(ROOT, f)], { env: env(e) }); c.stderr.on('data', d => process.stderr.write(d)); procs.push(c); return c; };
 async function req(base, p, body, tok, extra) {
   const r = await fetch(base + p, { method: body === undefined ? 'GET' : 'POST', redirect: 'manual', headers: Object.assign({ 'content-type': 'application/json' }, tok ? { authorization: 'Bearer ' + tok } : {}, extra || {}), body: body === undefined ? undefined : JSON.stringify(body) });
@@ -197,6 +197,85 @@ const direct = (port, p, b, t, x) => req('http://127.0.0.1:' + port, p, b, t, x)
     ok(r._s === 200, 'ichki to\u2018lov: stipendiya berildi');
     r = await direct(P.bank, '/internal/payout', { toXid: X1, amount: 7000, ref: 'p1' }, null, K);
     ok(r.dup === true, 'stipendiya ikki marta berilmaydi (ref)');
+
+
+    /* ---- xmp.psixalogik: majburiy test ---- */
+    start('services/psy/server.js', { PORT: P.psy, DATA_DIR: TMP + '/psy' });
+    await sleep(1500);
+    const PD = require(path.join(ROOT, 'kundalik/psy-data.js')), EXD = require(path.join(ROOT, 'kundalik/exam-data.js'));
+    const Pq = (p, b, t) => g('/psixologik' + p, b, t);
+    r = await Pq('/');
+    ok(r._s === 200 && /skrining/i.test(r._text), 'psixologik sahifasi ochiladi va \u00abskrining, tashxis emas\u00bb yozuvi bor');
+    r = await Pq('/api/login', { id: X1, pass: 'yolgon' });
+    ok(r._s === 401, 'psixologik: noto\u2018g\u2018ri ID paroli bilan kirib bo\u2018lmaydi');
+    r = await Pq('/api/login', { id: X1, pass: 'new-password-ali' });
+    const p1 = r.token; ok(!!p1, 'psixologik: ID paroli bilan kirdi');
+    r = await Pq('/api/me', undefined, p1);
+    ok(r.due === true && r.done === false && r.suggest === 'oquvchi', 'test hali topshirilmagan (majburiy), 2010-yilda tug\u2018ilgan uchun \u00abo\u2018quvchi\u00bb tavsiya');
+    r = await g('/id/api/me', undefined, t1);   // ID profilida hali psixologik belgisi yo'q
+    ok(!r.me.certs.some(c => c.kind === 'psy'), 'ID profilida test belgisi hali yo\u2018q (ID sahifasi eslatma chiqaradi)');
+    r = await Pq('/api/form/oquvchi', undefined, p1);
+    ok(r.q.length === PD.STU.length && r.opts.length === 5, 'o\u2018quvchi testi: ' + r.q.length + ' savol');
+    r = await Pq('/api/form/ota', undefined, p1); ok(r.q.length === PD.PAR.length, 'ota-ona testi: ' + r.q.length + ' savol');
+    r = await Pq('/api/form/xodim', undefined, p1); ok(r.q.length === 13, 'kattalar testi: 13 savol');
+    r = await Pq('/api/form/yoq', undefined, p1); ok(r._s === 404, 'noma\u2019lum test 404');
+    r = await Pq('/api/submit', { role: 'oquvchi', ans: [1, 2, 3] }, p1); ok(r._s === 400, 'to\u2018liq bo\u2018lmagan javoblar rad etiladi');
+    r = await Pq('/api/submit', { role: 'ota', ans: new Array(PD.PAR.length).fill(3) }, p1); ok(r._s === 400, '16 yoshli ota-ona testini topshira olmaydi');
+    const alertIdx = PD.STU.findIndex(q => q[3] === 'alert');
+    const ans = PD.STU.map((q, i) => i === alertIdx ? 4 : 3);
+    r = await Pq('/api/submit', { role: 'oquvchi', ans, self: { fav: 'Matematika' }, selfCh: { phone: 1 } }, p1);
+    ok(r._s === 200 && r.summary.alert === true && r.summary.scales.length === 6, 'o\u2018quvchi testi topshirildi, e\u2019tibor belgisi chiqdi');
+    r = await Pq('/api/submit', { role: 'oquvchi', ans: ans.map(() => 9) }, p1); ok(r._s === 400, 'noto\u2018g\u2018ri qiymat (9) rad etiladi');
+    await sleep(500);
+    r = await g('/id/api/me', undefined, t1);
+    ok(r.me.certs.some(c => c.kind === 'psy') && !JSON.stringify(r.me.certs).includes('"r"'), 'ID profiliga faqat \u00abtopshirildi\u00bb belgisi yozildi, natija yozilmadi');
+    r = await Pq('/api/me', undefined, p1); ok(r.done === true && r.due === false && r.summary.scales.length === 6, 'foydalanuvchi o\u2018z natijasini ko\u2018radi');
+    r = await Pq('/api/admin/overview'); ok(r._s === 401, 'psixolog paneli tokensiz yopiq');
+    r = await Pq('/api/admin/overview', undefined, p1); ok(r._s === 401, 'oddiy foydalanuvchi psixolog paneliga kira olmaydi');
+    r = await Pq('/api/admin/login', { pass: 'yolgon' }); ok(r._s === 401, 'psixolog paroli noto\u2018g\u2018ri');
+    r = await Pq('/api/admin/login', { pass: 'psyadminpass12' }); const pa = r.token; ok(!!pa, 'psixolog kirdi');
+    r = await Pq('/api/admin/overview', undefined, pa);
+    ok(r.total >= 2 && r.done === 1 && r.notDone.some(u => u.xid === X2) && !r.notDone.some(u => u.xid === X1), 'topshirmaganlar ro\u2018yxatida faqat topshirmagan (X2)');
+    ok(r.alerts.some(a => a.xid === X1), 'e\u2019tibor belgisi psixologga ko\u2018rinadi');
+    r = await Pq('/api/admin/result/' + X1, undefined, pa); ok(r.result.self.fav === 'Matematika', 'psixolog natijani ko\u2018radi');
+    r = await Pq('/api/admin/resolve', { xid: X1 }, pa); r = await Pq('/api/admin/overview', undefined, pa); ok(r.alerts.length === 0, '\u00abhal qilindi\u00bb belgisi ishlaydi');
+
+    /* ---- imtihon markazi ---- */
+    const sub2 = Object.keys(EXD.BANK).slice(0, 2);
+    r = await Pq('/api/admin/ex/type', { kind: 'sertifikat', name: 'Sinov sertifikati', subjects: sub2, perSub: 4, passScore: 60, price: 20000, validMonths: 12, timeMin: 30, retryDays: 2 }, pa);
+    ok(r._s === 200 && r.type.price === 20000, 'imtihon turi yaratildi');
+    const T1 = r.type.id;
+    r = await Pq('/api/admin/ex/type', { kind: 'oliygoh', name: 'Sinov oliygohi', subjects: [sub2[0]], perSub: 3, passScore: 50, price: 0, free1: true, timeMin: 10, retryDays: 0 }, pa); const T2 = r.type.id;
+    r = await Pq('/api/admin/ex/type', { name: 'Xato', subjects: ['yo\u2018q fan'] }, pa); ok(r._s === 400, 'noto\u2018g\u2018ri fan bilan imtihon turi rad etiladi');
+    r = await Pq('/api/admin/ex/type', { name: 'Xato', subjects: sub2, passScore: 500 }, pa); ok(r._s === 400, 'o\u2018tish bali 100 dan oshmasin');
+    r = await Pq('/api/ex/types', undefined, p1); ok(r.types.length === 2 && r.types.find(t => t.id === T2).freeNow === true, 'imtihon turlari ko\u2018rinadi, birinchi urinish bepul belgisi bor');
+    const solve = (qs, right) => qs.map(q => { const bank = Object.values(EXD.BANK).flat().find(b => b[0] === q.t); const want = bank[1][bank[2]]; return right ? q.o.indexOf(want) : -1; });
+    r = await B('/api/admin/overview', undefined, at); const supBefore = r.sup.bal;
+    r = await Pq('/api/ex/start', { type: T1 }, p1);
+    ok(r._s === 200 && r.questions.length === 8 && !JSON.stringify(r).includes('"k"'), 'imtihon boshlandi: 2 fan \u00d7 4 savol, to\u2018g\u2018ri javob yuborilmaydi');
+    r = await B('/api/admin/overview', undefined, at); ok(r.sup.bal === supBefore + 20000, 'imtihon to\u2018lovi (20 000) xmp.bank asosiy kartasiga tushdi');
+    let ses = await Pq('/api/ex/start', { type: T1 }, p1); ok(ses.questions && ses.questions.length === 8, 'ochiq imtihon qayta boshlanganda ikkinchi marta pul yechilmaydi');
+    r = await B('/api/admin/overview', undefined, at); ok(r.sup.bal === supBefore + 20000, 'qayta boshlashda to\u2018lov takrorlanmadi');
+    r = await Pq('/api/ex/submit', { session: ses.session, answers: solve(ses.questions, true) }, p1);
+    ok(r._s === 200 && r.pass === true && r.total === 100 && /^S-\d{4}-[A-Z0-9]{6}$/.test(r.cert.id), 'hamma javob to\u2018g\u2018ri: o\u2018tdi, sertifikat ' + (r.cert && r.cert.id));
+    const CID = r.cert.id;
+    r = await Pq('/api/ex/submit', { session: ses.session, answers: [] }, p1); ok(r._s === 400, 'topshirilgan imtihonni ikkinchi marta topshirib bo\u2018lmaydi');
+    r = await g('/psixologik/api/verify/' + CID); ok(r._s === 200 && r.status === 'amal qiladi' && /Ali V\./.test(r.owner) && r.score === 100, 'sertifikat ID bo\u2018yicha ommaviy tekshiruv (ism yashirin): ' + r.owner);
+    r = await g('/psixologik/api/verify/S-2020-XXXXXX'); ok(r._s === 404, 'yo\u2018q sertifikat 404');
+    await sleep(500); r = await g('/id/api/me', undefined, t1); ok(r.me.certs.some(c => c.ref === CID), 'sertifikat xmp.id profiliga tushdi');
+    r = await Pq('/api/ex/types', undefined, p1); ok(r.certs.some(c => c.id === CID && c.status === 'amal qiladi'), 'sertifikat \u00abSertifikatlarim\u00bbda');
+    r = await Pq('/api/admin/ex/revoke', { id: CID }, pa); r = await g('/psixologik/api/verify/' + CID); ok(r.status === 'bekor qilingan', 'bekor qilingan sertifikat shunday ko\u2018rinadi');
+    r = await Pq('/api/ex/start', { type: T2 }, p1); ses = r;
+    ok(r._s === 200 && r.questions.length === 3, 'birinchi urinish bepul: oliygoh imtihoni boshlandi');
+    r = await B('/api/admin/overview', undefined, at); ok(r.sup.bal === supBefore + 20000, 'bepul urinishda pul yechilmadi');
+    r = await Pq('/api/ex/submit', { session: ses.session, answers: solve(ses.questions, false) }, p1);
+    ok(r._s === 200 && r.pass === false && r.total === 0 && r.cert === null, 'hamma javob noto\u2018g\u2018ri/bo\u2018sh: o\u2018tolmadi, sertifikat yo\u2018q');
+    r = await Pq('/api/ex/start', { type: T1 }, p1); ok(r._s === 200, 'o\u2018tolmagan imtihonni boshqa tur bilan davom ettirish mumkin');
+    r = await Pq('/api/ex/start', { type: T2 }, p1); ses = r; ok(r._s === 200, 'qayta topshirish kuni 0 bo\u2018lsa darhol qayta topshiriladi (narxi 0 emas, bepul faqat birinchisi: 0 so\u2018m turi)');
+    r = await Pq('/api/ex/submit', { session: ses.session, answers: solve(ses.questions, true) }, p1); ok(r.pass === true && /^O-/.test(r.cert.id), 'oliygoh imtihonidan o\u2018tdi: O- bilan boshlanuvchi ID');
+    const u3 = await reg('Karim Nodirov', '+998935551122', 'password-karim'); r = await Pq('/api/login', { id: u3.me.xid, pass: 'password-karim' }); const p2 = r.token;
+    r = await Pq('/api/ex/start', { type: T1 }, p2); ok(r._s === 409 || r._s === 402, 'kartasiz/pulsiz foydalanuvchi pullik imtihonni boshlay olmaydi: ' + r._s);
+    r = await Pq('/api/ex/submit', { session: 'yoq', answers: [] }, p2); ok(r._s === 404, 'begona yoki yo\u2018q sessiya 404');
 
     /* ---- boshqaruv markazi ---- */
     await sleep(1500);

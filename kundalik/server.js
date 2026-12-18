@@ -2601,7 +2601,53 @@ function eduCertRoute(url, b, res, e) {   // ta'lim boshqaruvchisi: ID bo'yicha 
   }
   return bad('Topilmadi');
 }
+/* ===== xmp platformasi bilan ichki aloqa (faqat x-platform-key bilan): o'quvchini xmp.id ga bog'lash, onlayn BSB/CHSB ===== */
+function PL_findStudent(xid) { for (const sc of REG.list) { const u = DBS[sc.id].users.find(x => !x.moved && x.role === 'student' && x.xid === xid); if (u) return { u, sc }; } return null; }
+function platformRoute(req, res, url, b) {
+  if (!PL_ON || !req.headers['x-platform-key'] || !same(String(req.headers['x-platform-key']), String(PL_KEY))) return send(res, 403, { error: 'Ruxsat yo\u2018q' });
+  const xid = S(b.xid, 20);
+  if (!/^XMP-[A-Z0-9]{8}$/.test(xid)) return send(res, 400, { error: 'ID noto\u2018g\u2018ri' });
+  if (url === '/api/platform/link') {   // o'quvchi Kundalik login/paroli bilan bir marta bog'laydi
+    const lg = S(b.login, 40).trim().toLowerCase(), pw = String(b.pass || '').trim();
+    if (PL_findStudent(xid)) return send(res, 409, { error: 'Bu ID allaqachon o\u2018quvchi bilan bog\u2018langan' });
+    for (const sc of REG.list) {
+      if (sc.active === false) continue;
+      const u = DBS[sc.id].users.find(x => !x.moved && x.role === 'student' && x.login.toLowerCase() === lg && checkPw(x, pw));
+      if (!u) continue;
+      if (u.xid) return send(res, 409, { error: 'Bu o\u2018quvchi boshqa ID ga bog\u2018langan' });
+      useSchool(sc.id); u.xid = xid; save(); useSchool('main');
+      return send(res, 200, { ok: true, name: u.name });
+    }
+    return send(res, 401, { error: 'Kundalik login yoki paroli noto\u2018g\u2018ri (faqat o\u2018quvchi hisobi)' });
+  }
+  const f = PL_findStudent(xid);
+  if (url === '/api/platform/exams') {
+    if (!f) return send(res, 200, { linked: false });
+    const d = DBS[f.sc.id], u = f.u;
+    const rows = d.exams.filter(x => x.cid === u.cid && x.open && x.od === today()).map(x => {
+      const sub = d.subs.find(k => k.eid === x.id && k.sid === u.id), sb = d.subjects.find(k => k.id === x.sub), n = x.type === 'CHSB' ? 20 : 5;
+      return { id: x.id, type: x.type, no: x.no, sub: sb ? sb.name : '', max: x.max, n, time: x.time, qs: sub ? [] : Array.from({ length: n }, (_, i) => (x.qs || [])[i] || 'Savol qog\u2018ozda berilgan, javobingizni yozing.'), done: !!sub, sc: sub ? sub.sc : null };
+    });
+    const cl = d.classes.find(k => k.id === u.cid);
+    return send(res, 200, { linked: true, name: u.name, cls: cl ? cl.name : '', school: f.sc.name || '', exams: rows });
+  }
+  if (url === '/api/platform/submit') {
+    if (!f) return send(res, 404, { error: 'O\u2018quvchi bog\u2018lanmagan' });
+    useSchool(f.sc.id);
+    try {
+      const x = db.exams.find(e => e.id === S(b.eid, 40));
+      if (!x || x.cid !== f.u.cid || !exOpen(x)) return send(res, 409, { error: 'Bu imtihon hozir ochiq emas' });
+      if (db.subs.some(k => k.eid === x.id && k.sid === f.u.id)) return send(res, 409, { error: 'Siz bu imtihonni topshirgansiz' });
+      const ans = (Array.isArray(b.ans) ? b.ans : []).slice(0, 20).map(a => S(a, 3000));
+      const rec = { id: 'p' + crypto.randomBytes(6).toString('hex'), eid: x.id, sid: f.u.id, ans, sc: autoScore(x, ans), at: today(), via: 'xmp.bsbchsb' };
+      db.subs.push(rec); syncGrade(rec, x); save();
+      return send(res, 200, { ok: true, sc: rec.sc, max: x.max, graded: rec.sc != null });
+    } finally { useSchool('main'); }
+  }
+  return send(res, 404, { error: 'Topilmadi' });
+}
 function route(req, res, url, b) {
+  if (url.startsWith('/api/platform/')) return platformRoute(req, res, url, b);
   if (url === '/api/login' && req.method === 'POST') {
     const ip = clientIp(req);
     const t = tries.get(ip) || { n: 0, at: Date.now() + 6e5 };

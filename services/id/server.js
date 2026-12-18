@@ -28,10 +28,10 @@ function findLogin(id) {
 }
 function authenticate(ctx, id, pass, where) {
   const ipk = 'lf-ip:' + ctx.ip, idk = 'lf-id:' + String(id || '').toUpperCase().slice(0, 40);
-  if (C.limitCount(ipk) >= 12 || C.limitCount(idk) >= 8) { C.audit('id', { type: 'security', msg: 'Kirishga ko\u2018p urinish bloklandi', user: String(id || '').slice(0, 40), ip: ctx.ip }); fail(429, 'Juda ko\u2018p urinish. 15 daqiqadan keyin qayta urining'); }
+  if (C.limitCount(ipk) >= 60 || C.limitCount(idk) >= 8) { C.audit('id', { type: 'security', msg: 'Kirishga ko\u2018p urinish bloklandi', user: String(id || '').slice(0, 40), ip: ctx.ip }); fail(429, 'Juda ko\u2018p urinish. 15 daqiqadan keyin qayta urining'); }
   const u = findLogin(id);
   if (!u || !C.checkPw(String(pass || ''), u.ph)) {
-    C.limit(ipk, 12, 900000); C.limit(idk, 8, 900000);
+    C.limit(ipk, 60, 900000); C.limit(idk, 8, 900000);
     C.audit('id', { type: 'login_fail', msg: 'Noto\u2018g\u2018ri ID yoki parol' + (where ? ' (' + where + ')' : ''), user: String(id || '').slice(0, 40), ip: ctx.ip });
     fail(401, 'ID yoki parol noto\u2018g\u2018ri');
   }
@@ -107,6 +107,10 @@ app.post('/internal/login', ctx => {   // bank/psixologik saytida foydalanuvchi 
   const u = authenticate(ctx.body.ip ? Object.assign({}, ctx, { ip: C.str(ctx.body.ip, 60) }) : ctx, ctx.body.id, ctx.body.pass, ctx.body.svc);
   C.audit('id', { type: 'action', msg: (C.str(ctx.body.svc, 20) || 'xizmat') + ' orqali ID tekshirildi', user: u.xid, role: 'user', ip: ctx.body.ip });
   return { user: pub(u), missing: missing(u) };
+}, { internal: true });
+
+app.get('/internal/users', ctx => {   // psixologik test kabi xizmatlar kim topshirmaganini bilishi uchun
+  return { users: Object.values(D.users).filter(u => u.status === 'active').slice(0, 20000).map(u => ({ xid: u.xid, name: u.name, phone: u.phone, birth: u.birth, created: u.created })) };
 }, { internal: true });
 
 app.post('/internal/cert', ctx => {   // sertifikat/natija ID profiliga yoziladi

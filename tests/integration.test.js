@@ -40,6 +40,23 @@ async function req(p, body, tok) {
     r = await req('/boshqaruv/api/summary', undefined, ot);
     ok(r.health.kundalik && r.health.kundalik.up, 'xizmatlar holatida Kundalik ham ko\u2018rinadi');
     r = await req('/api/data', undefined, dir); ok(r._s === 200 && Array.isArray(r.users), 'Kundalik ma\u2019lumotlari shlyuz orqali yuklanadi');
+
+    /* ---- xmp.bsbchsb: o'quvchi ID ni bog'lab BSB topshiradi, ball Kundalik bahosiga tushadi ---- */
+    r = await req('/api/save', { cols: { classes: { up: [{ id: 'cb1', name: '5-A' }] }, subjects: { up: [{ id: 'sb1', name: 'Matematika' }] } } }, dir); ok(r._s === 200, 'sinf va fan yaratildi');
+    r = await req('/api/save', { cols: { users: { up: [{ id: 'st1', name: 'Bsb Oquvchi', role: 'student', cid: 'cb1', login: 'bsboq', pass: 'oquvchi12345', active: true }] } } }, dir); ok(r._s === 200, 'o\u2018quvchi yaratildi');
+    r = await req('/api/save', { cols: { exams: { up: [{ id: 'exb1', cid: 'cb1', sub: 'sb1', type: 'BSB', date: new Date().toISOString().slice(0, 10), q: 1, time: '09:00', max: 20, qs: ['1+1?', '2+2?', '3+3?', '4+4?', '5+5?'], key: ['2', '4', '6', '8', '10'], open: true }] } } }, dir);
+    ok(r._s === 200, 'BSB yaratildi va ochildi (' + r._s + ')');
+    r = await req('/id/api/register', { name: 'Bsb Oquvchi', birth: '2014-03-03', phone: '+998901112233', pass: 'idparol-12345' }); const bx = r.me && r.me.xid; ok(/^XMP-/.test(bx || ''), 'o\u2018quvchiga xmp.id berildi');
+    r = await req('/bsbchsb/api/login', { id: bx, pass: 'idparol-12345' }); const bt = r.token; ok(!!bt, 'bsbchsb: ID bilan kirdi');
+    r = await req('/bsbchsb/api/me', undefined, bt); ok(r.linked === false, 'bog\u2018lanmagan: avval Kundalik hisobi so\u2018raladi');
+    r = await req('/bsbchsb/api/link', { login: 'bsboq', pass: 'xato-parol1' }, bt); ok(r._s === 401, 'noto\u2018g\u2018ri Kundalik paroli bilan bog\u2018lab bo\u2018lmaydi');
+    r = await req('/bsbchsb/api/link', { login: 'bsboq', pass: 'oquvchi12345' }, bt); ok(r.ok === true, 'bog\u2018landi');
+    r = await req('/bsbchsb/api/me', undefined, bt); ok(r.linked && r.exams.length === 1 && r.exams[0].qs.length === 5 && !JSON.stringify(r).includes('"key"'), 'ochiq BSB ko\u2018rinadi, kalit yo\u2018q');
+    r = await req('/bsbchsb/api/submit', { eid: 'exb1', ans: ['2', '4', '6', '8', 'x'] }, bt); ok(r.ok && r.sc === 16, 'ball hisoblandi: 4/5 x 20 = 16 (' + r.sc + ')');
+    r = await req('/bsbchsb/api/submit', { eid: 'exb1', ans: ['2', '4', '6', '8', '10'] }, bt); ok(r._s === 409, 'ikkinchi marta topshirib bo\u2018lmaydi');
+    r = await req('/api/login', { login: 'bsboq', pass: 'oquvchi12345' }); const sdt = r.token;
+    r = await req('/api/data', undefined, sdt); ok((r.grades || []).some(g => g.type === 'BSB' && g.sc === 16 && g.max === 20), 'natija Kundalik baholariga tushdi');
+    r = await req('/api/platform/exams', { xid: bx }); ok(r._s === 403, 'ichki API shlyuz orqali kalitsiz yopiq');
   } catch (e) { console.error('XATO', e); failed++; }
   c.kill('SIGTERM'); await sleep(1200);
   if (failed) console.log(out.split('\n').slice(-30).join('\n'));

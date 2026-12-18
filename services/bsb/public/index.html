@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>xmp.bsbchsb</title><link rel="stylesheet" href="_shared/base.css"></head>
+<body><div class="wrap" id="app"></div>
+<script src="_shared/ui.js"></script>
+<script>
+const TK='xmp_bsb_token';let st=null;
+window.onAuthLost=()=>{st=null;loginV()};
+const head=()=>`<h1>xmp.bsbchsb</h1><div class="nav"><a href="../id/">xmp.id</a><a href="../psixologik/">xmp.psixalogik</a><a href="../">Kundalik</a></div>`;
+function loginV(){$('#app').innerHTML=head()+`<div class="warn">Onlayn BSB va CHSB. Natijangiz avtomatik Kundalikka tushadi.</div><div class="card"><h3>Kirish</h3><label>xmp.id raqamingiz</label><input id="id" placeholder="XMP-XXXXXXXX" autocomplete="username"><label>xmp.id paroli</label><input id="pw" type="password" autocomplete="current-password"><p><button id="go">Kirish</button></p></div>`;
+ const go=async()=>{try{const j=await api('login',{id:$('#id').value,pass:$('#pw').value});store.set(TK,j.token);await load()}catch(e){toast(e.message,1)}};$('#go').onclick=go;$('#pw').onkeydown=e=>{if(e.key==='Enter')go()}}
+async function load(){try{st=await api('me',undefined,TK);draw()}catch(e){if(/401|kirish/i.test(e.message)||!store.get(TK))loginV();else{toast(e.message,1);loginV()}}}
+function draw(){const top=`<div class="row"><div><b>${esc(st.idName)}</b><div class="mu">${esc(st.xid)}</div></div><div class="fit"><button class="sec" id="out">Chiqish</button></div></div>`;
+ if(!st.linked){$('#app').innerHTML=head()+top+`<div class="card"><h3>Kundalik hisobini bog\u2018lash (bir marta)</h3><p class="mu">O\u2018quvchi bo\u2018lsangiz, Kundalikdagi login va parolingizni kiriting. Keyingi safar faqat xmp.id yetarli.</p><label>Kundalik logini</label><input id="lg" autocomplete="off"><label>Kundalik paroli</label><input id="lp" type="password" autocomplete="off"><p><button id="ln">Bog\u2018lash</button></p></div>`;
+  $('#ln').onclick=async()=>{try{await api('link',{login:$('#lg').value,pass:$('#lp').value},TK);toast('Bog\u2018landi');load()}catch(e){toast(e.message,1)}}}
+ else{$('#app').innerHTML=head()+top+`<div class="card"><b>${esc(st.name)}</b> \u00b7 ${esc(st.cls)} \u00b7 ${esc(st.school)}</div>`+(st.exams.length?st.exams.map((x,k)=>`<div class="card"><h3>${x.type}${x.no?'-'+x.no:''} \u00b7 ${esc(x.sub)}</h3><p class="mu">Maksimal ball: ${x.max} \u00b7 ${x.n} ta savol</p>${x.done?`<div class="ok">Topshirilgan${x.sc!=null?': '+x.sc+'/'+x.max+' ball':'. O\u2018qituvchi baholaydi'}</div>`:`<div id="q${k}">${x.qs.map((t,i)=>`<div class="q" style="padding:8px 0"><b>${i+1}.</b> ${esc(t)}<textarea data-e="${k}" data-i="${i}" rows="2"></textarea></div>`).join('')}<button data-s="${k}">Topshirish</button></div>`}</div>`).join(''):`<div class="card mu">Bugun siz uchun ochiq BSB/CHSB yo\u2018q. O\u2018qituvchi imtihonni ochganda shu yerda paydo bo\u2018ladi.</div>`);
+  $$('[data-s]').forEach(b=>b.onclick=async()=>{const k=+b.dataset.s,x=st.exams[k],ans=x.qs.map((_,i)=>$(`[data-e="${k}"][data-i="${i}"]`).value);if(ans.some(a=>!a.trim())&&!confirm('Ba\u2019zi savollarga javob yozilmagan. Baribir topshirasizmi? Qayta topshirib bo\u2018lmaydi.'))return;
+   try{const r=await api('submit',{eid:x.id,ans},TK);toast(r.graded?'Ball: '+r.sc+'/'+r.max:'Topshirildi');load()}catch(e){toast(e.message,1)}})}
+ $('#out').onclick=()=>{store.set(TK,'');st=null;loginV()}}
+store.get(TK)?load():loginV();
+</script></body></html>

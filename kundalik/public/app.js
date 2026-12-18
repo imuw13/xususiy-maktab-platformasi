@@ -1442,7 +1442,8 @@ return `<div class="card"><h3>📎 Fayllar (${fl.length})</h3>${fl.map(o=>`<div 
 /* --- Ko'p darajali oynalar (direktor yaratadi: menyu bo'limi → oyna → ichki oyna → blok) --- */
 const MMG={};
 const mmDesc=id=>{const out=[id];for(let i=0;i<out.length;i++)mmSec().forEach(x=>{if(x.par===out[i]&&!out.includes(x.id))out.push(x.id)});return out};
-const tabsFor=()=>{let t=tabsFor0();for(const k in MMG)delete MMG[k];const top=mmSec().filter(x=>x.par==='top'&&(isStaff()||mmHas(x.id,t))).sort(mmAZ);if(!top.length)return t;
+const PL_MOVED=['MyID','Psixologik so‘rov','Fan imtihoni'];   // xmp.id / xmp.psixalogik ga ko‘chgan oynalar: platforma ishlayotgan bo‘lsa yashiriladi
+const tabsFor=()=>{let t=tabsFor0();if(S.plHide)t=t.filter(k=>!PL_MOVED.includes(k));for(const k in MMG)delete MMG[k];const top=mmSec().filter(x=>x.par==='top'&&(isStaff()||mmHas(x.id,t))).sort(mmAZ);if(!top.length)return t;
 const moved=new Set();top.forEach(g=>{const ids=mmDesc(g.id);mmSec().filter(x=>ids.includes(x.id)).forEach(x=>(x.links||[]).forEach(n=>moved.add(n)))});
 t=t.filter(n=>!moved.has(n));const add=[];top.forEach(x=>{let l=(x.ic?x.ic+' ':'')+x.title;while(MMG[l]||t.includes(l))l+=' ·';MMG[l]=x.id;add.push(l)});return [...add,...t]};
 Object.setPrototypeOf(V,new Proxy({},{get:(_,k)=>typeof k==='string'&&MMG[k]?()=>mmNode(MMG[k]):undefined}));
@@ -1886,4 +1887,4 @@ S.exq=String(q);save();render();alert('✅ Yaratildi: '+made.bsb+' ta BSB, '+mad
 function platCard(){if(!S.plat||!S.u)return '';const su=S.u.role==='super';
 return `<div class="card"><h3>🌐 Kundalik platformasi</h3><p class="mu">Alohida saytlar: ID, bank, psixologik test, BSB/CHSB. Ularga ID bilan kirasiz.</p><div class="row"><a class="fit" href="/id/"><button class="sec">🆔 xmp.id</button></a><a class="fit" href="/bank/"><button class="sec">🏦 xmp.bank</button></a><a class="fit" href="/psixologik/"><button class="sec">🧠 Psixologik</button></a><a class="fit" href="/bsbchsb/"><button class="sec">📝 BSB/CHSB</button></a>${su?'<a class="fit" href="/boshqaruv/"><button>🛡 Boshqaruv markazi</button></a>':''}</div></div>`}
 (function(){for(const k of ['Profil','Boshqaruv']){const f=V[k];if(typeof f==='function')V[k]=function(){return platCard()+f.apply(this,arguments)}}})();
-fetch('/id/health').then(r=>r.json()).then(j=>{if(j&&j.svc==='id'){S.plat=true;if(S.u&&typeof render==='function')render()}}).catch(()=>{});
+fetch('/id/health').then(r=>r.json()).then(j=>{if(j&&j.svc==='id'){S.plat=true;fetch('/psixologik/health').then(r=>r.json()).then(k=>{if(k&&k.ok&&S.plat){S.plHide=true}}).catch(()=>{}).then(()=>{if(S.u&&typeof render==='function')render()})}}).catch(()=>{});
