@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>xmp.psixalogik</title><link rel="stylesheet" href="_shared/base.css">
+<style>.q{padding:10px 0;border-bottom:1px solid var(--bd)}.opts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.opts label{flex:1 1 90px;border:1px solid var(--bd);border-radius:10px;padding:7px 6px;text-align:center;cursor:pointer;font-size:13px;color:var(--tx)}.opts input{display:none}.opts label.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.bar{height:10px;background:var(--bd);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}.bar i.wn{background:var(--wn)}.bar i.bad{background:var(--bad)}
+.eopt{display:block;border:1px solid var(--bd);border-radius:10px;padding:9px;margin:6px 0;cursor:pointer}.eopt.on{border-color:var(--ac);background:rgba(37,99,235,.12)}.eopt input{margin-right:8px;width:auto}</style></head>
+<body><div class="wrap" id="app"></div>
+<script src="_shared/ui.js"></script>
+<script>
+const TK='xmp_psy_token',INFO='<div class="warn">Bu <b>skrining</b>, ya\u2019ni tashxis emas. Natijalarni faqat psixolog ko\u2018radi. Savollarga ochiq va halol javob bering.</div>';
+let st=null,tab='test',role='',form=null,ans=[],ex=null,timer=null;
+window.onAuthLost=()=>{st=null;loginV()};
+const head=()=>`<h1>xmp.psixalogik</h1><div class="nav"><a href="../id/">xmp.id</a><a href="../bank/">xmp.bank</a><a href="../">Kundalik</a></div>`;
+function loginV(){$('#app').innerHTML=head()+INFO+`<div class="card"><h3>Kirish</h3><label>xmp.id raqamingiz</label><input id="id" placeholder="XMP-XXXXXXXX" autocomplete="username"><label>xmp.id paroli</label><input id="pw" type="password" autocomplete="current-password"><button id="go">Kirish</button><p class="mu">ID yo\u2018qmi? <a href="../id/">xmp.id dan ID oling</a>.</p></div>`;
+ const go=async()=>{try{const j=await api('login',{id:$('#id').value,pass:$('#pw').value});store.set(TK,j.token);await load()}catch(e){toast(e.message,1)}};$('#go').onclick=go;$('#pw').onkeydown=e=>{if(e.key==='Enter')go()}}
+async function load(){try{st=await api('me',undefined,TK);draw()}catch(e){loginV()}}
+function draw(){clearInterval(timer);$('#app').innerHTML=head()+`<div class="row"><div><b>${esc(st.me.name)}</b><div class="mu">${esc(st.me.xid)}</div></div><div class="fit"><button class="sec" id="out">Chiqish</button></div></div>
+ <div class="tabs">${[['test','Psixologik test'],['ex','Imtihonlar'],['cert','Sertifikatlarim']].map(([k,n])=>`<button data-t="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')}</div><div id="body"></div>`;
+ $$('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;form=null;ex=null;draw()});$('#out').onclick=()=>{store.set(TK,'');st=null;loginV()};
+ if(tab==='test')testV();else if(tab==='ex')exV();else certV()}
+const bars=sm=>sm.scales.map(x=>`<div style="margin:10px 0"><div class="row" style="flex-wrap:nowrap"><span>${esc(x.name)}</span><span class="fit ${x.lv.c}">${x.v}% \u00b7 ${esc(x.lv.t)}</span></div><div class="bar"><i class="${x.lv.c==='ok'?'':x.lv.c}" style="width:${x.v}%"></i></div></div>`).join('');
+const care=sm=>sm.alert?`<div class="warn" style="border-color:var(--bad);color:var(--bad)"><b>Siz uchun muhim:</b> javoblaringizda o\u2018zingizga zarar yetkazish haqidagi fikr bor. Bu holatda yolg\u2018iz qolmang: bugunoq ishonchli kattaga (ota-ona, o\u2018qituvchi, yaqin odam) yoki psixologga ayting. Agar xavf yaqin bo\u2018lsa, zudlik bilan favqulodda yordamga murojaat qiling.</div>`:'';
+function resultV(sm){return `<div class="card"><h3>Natijangiz</h3>${bars(sm)}${care(sm)}<p class="mu">Bu tashxis emas. Past ko\u2018rsatkich muammo borligini isbotlamaydi, faqat e\u2019tibor kerak ekanini bildiradi.</p></div>`}
+async function testV(){
+ const b=$('#body');
+ if(form){ // savollar
+  b.innerHTML=`<div class="card"><h3>${esc(form.title)}</h3><p class="mu">Har bir gapga qanchalik mos kelishini tanlang.</p>${form.q.map((t,i)=>`<div class="q"><div>${i+1}. ${esc(t)}</div><div class="opts">${form.opts.map((o,k)=>`<label data-i="${i}" data-v="${k+1}" class="${ans[i]===k+1?'on':''}"><input type="radio">${esc(o)}</label>`).join('')}</div></div>`).join('')}
+  ${form.self&&form.self.length?`<h3 style="margin-top:14px">O\u2018zingiz haqingizda (ixtiyoriy)</h3>${form.self.map(([k,n])=>`<label>${esc(n)}</label><input data-s="${k}">`).join('')}${form.selfCh.map(([k,n,o])=>`<label>${esc(n)}</label><select data-c="${k}"><option value="">\u2014</option>${o.map((x,i)=>`<option value="${i}">${esc(x)}</option>`).join('')}</select>`).join('')}`:''}
+  ${form.txt&&form.txt.length?form.txt.map(([k,n])=>`<label>${esc(n)}</label><textarea data-x="${k}" rows="2"></textarea>`).join(''):''}
+  <button id="sub">Yuborish</button> <button class="sec" id="bk">Orqaga</button></div>`;
+  $$('.opts label').forEach(l=>l.onclick=()=>{ans[+l.dataset.i]=+l.dataset.v;$$('.opts label',l.parentNode).forEach(x=>x.classList.remove('on'));l.classList.add('on')});
+  $('#bk').onclick=()=>{form=null;draw()};
+  $('#sub').onclick=async()=>{const n=form.q.length;for(let i=0;i<n;i++)if(!ans[i]){toast((i+1)+'-savolga javob bering',1);return}
+   const self={},selfCh={},txt={};$$('[data-s]').forEach(e=>{if(e.value)self[e.dataset.s]=e.value});$$('[data-c]').forEach(e=>{if(e.value!=='')selfCh[e.dataset.c]=+e.value});$$('[data-x]').forEach(e=>{if(e.value)txt[e.dataset.x]=e.value});
+   try{const j=await api('submit',{role,ans:ans.slice(0,n),self,selfCh,txt},TK);form=null;st=await api('me',undefined,TK);draw();window.scrollTo(0,0)}catch(e){toast(e.message,1)}};
+  return}
+ const due=!st.done||st.due;
+ b.innerHTML=(due?`<div class="warn" style="border-color:var(--bad);color:var(--bad)"><b>Psixologik test majburiy.</b> Hozircha topshirilmagan${st.done?' (bir yildan oshdi, qayta topshiring)':''}. Iltimos, topshiring.</div>`:`<div class="card" style="border-color:var(--ok)"><b class="ok">\u2705 Test topshirilgan</b> <span class="mu">${dt(st.at)}</span></div>`)+INFO+
+ (st.summary?resultV(st.summary):'')+`<div class="card"><h3>${due?'Testni boshlash':'Qayta topshirish'}</h3><p class="mu">Kim sifatida topshirasiz?</p><div class="row">${[['oquvchi','O\u2018quvchi'],['ota','Ota-ona'],['xodim','O\u2018qituvchi / boshqa kattalar']].map(([k,n])=>`<button data-r="${k}" class="${k===st.suggest?'':'sec'}">${n}</button>`).join('')}</div></div>`;
+ $$('[data-r]').forEach(x=>x.onclick=async()=>{role=x.dataset.r;try{form=await api('form/'+role,undefined,TK);ans=[];testV()}catch(e){toast(e.message,1)}})}
+async function exV(){
+ const b=$('#body');
+ if(ex){ // imtihon jarayoni
+  b.innerHTML=`<div class="card"><div class="row"><h3>Imtihon</h3><div class="fit bad" id="tm"></div></div>${ex.questions.map((q,i)=>`<div class="q"><div><b>${i+1}.</b> <span class="mu">${esc(q.s)}</span><br>${esc(q.t)}</div>${q.o.map((o,k)=>`<label class="eopt" data-i="${i}" data-v="${k}"><input type="radio" name="q${i}">${esc(o)}</label>`).join('')}</div>`).join('')}<button id="fin">Yakunlash</button></div>`;
+  ex.ans=[];$$('.eopt').forEach(l=>l.onclick=()=>{ex.ans[+l.dataset.i]=+l.dataset.v;$$('.eopt[data-i="'+l.dataset.i+'"]').forEach(x=>x.classList.remove('on'));l.classList.add('on')});
+  const tick=()=>{const s=Math.max(0,Math.round((ex.deadline-Date.now())/1000));$('#tm').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(s<=0)clearInterval(timer)};tick();timer=setInterval(tick,1000);
+  $('#fin').onclick=async()=>{if(ex.ans.filter(x=>x!==undefined).length<ex.questions.length&&!confirm('Hamma savolga javob berilmagan. Baribir yakunlansinmi?'))return;
+   const a=[];for(let i=0;i<ex.questions.length;i++)a.push(ex.ans[i]===undefined?-1:ex.ans[i]);
+   try{const j=await api('ex/submit',{session:ex.session,answers:a},TK);ex=null;clearInterval(timer);b.innerHTML=exRes(j)}catch(e){toast(e.message,1)}};
+  return}
+ let j;try{j=await api('ex/types',undefined,TK)}catch(e){return toast(e.message,1)}
+ b.innerHTML=j.types.length?j.types.map(t=>`<div class="card"><h3>${t.kind==='oliygoh'?'\ud83c\udf93':'\ud83d\udcdc'} ${esc(t.name)}</h3><div class="mu">${esc(t.subjects.join(', '))} \u00b7 ${t.perSub} ta savol/fan \u00b7 ${t.timeMin} daqiqa \u00b7 o\u2018tish bali ${t.passScore}</div>${t.desc?`<p>${esc(t.desc)}</p>`:''}<p><b>${t.freeNow?'Birinchi urinish bepul':(t.price?som(t.price):'Bepul')}</b>${t.validMonths?' \u00b7 sertifikat '+t.validMonths+' oy amal qiladi':''}</p>${t.nextAt?`<p class="bad">Qayta topshirish: ${dt(t.nextAt).slice(0,10)} dan keyin</p>`:`<button data-st="${t.id}">Boshlash</button>`}</div>`).join(''):'<div class="card mu">Hozircha imtihon turlari yo\u2018q.</div>';
+ $$('[data-st]').forEach(x=>x.onclick=async()=>{if(!confirm('Imtihon boshlanadi, vaqt ketadi. Boshlaymizmi?'))return;try{ex=await api('ex/start',{type:x.dataset.st},TK);exV()}catch(e){toast(e.message,1)}})}
+function exRes(j){return `<div class="card" style="border-color:var(--${j.pass?'ok':'bad'})"><h2 class="${j.pass?'ok':'bad'}">${j.pass?'\u2705 O\u2018tdingiz':'\u274c O\u2018tolmadingiz'}: ${j.total} ball</h2><div class="mu">O\u2018tish bali: ${j.passScore}</div><table>${j.subj.map(s=>`<tr><td>${esc(s.name)}</td><td>${s.ok}/${s.n}</td><td>${s.score}%</td></tr>`).join('')}</table>${j.cert?`<p>Sertifikat ID: <b class="bigid" style="font-size:20px">${esc(j.cert.id)}</b></p><p class="mu">Bu ID ni ishga yoki oliygohga topshirishda ko\u2018rsatasiz.</p>`:''}${j.nextAt?`<p class="mu">Qayta topshirish: ${dt(j.nextAt).slice(0,10)} dan keyin</p>`:''}</div>`}
+async function certV(){let j;try{j=await api('ex/types',undefined,TK)}catch(e){return toast(e.message,1)}
+ $('#body').innerHTML=j.certs.length?j.certs.map(c=>`<div class="card"><div class="row"><div><h3>${esc(c.name)}</h3><div class="mu">${c.score} ball \u00b7 ${esc(c.date)}${c.expires?' \u00b7 muddati: '+esc(c.expires):''}</div></div><div class="fit"><span class="pill ${c.status==='amal qiladi'?'okk':'err'}">${esc(c.status)}</span></div></div><div class="bigid" style="font-size:20px">${esc(c.id)}</div></div>`).join(''):'<div class="card mu">Hozircha sertifikat yo\u2018q. Imtihondan o\u2018tsangiz shu yerda va xmp.id profilingizda ko\u2018rinadi.</div>'}
+store.get(TK)?load():loginV();
+</script></body></html>

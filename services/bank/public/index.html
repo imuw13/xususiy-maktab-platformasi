@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>xmp.bank</title><link rel="stylesheet" href="_shared/base.css">
+<style>
+.pc{border-radius:16px;padding:16px;color:#fff;margin:10px 0;position:relative;min-height:150px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.pc.n1{background:linear-gradient(135deg,#1e3a8a,#2563eb)}.pc.s{background:linear-gradient(135deg,#065f46,#10b981)}.pc.cb{background:linear-gradient(135deg,#7c2d12,#f59e0b);min-height:110px}
+.pc.fr{filter:grayscale(.9)}.pc .no{font:600 19px ui-monospace,Consolas,monospace;letter-spacing:2px;margin:14px 0 6px}.pc .bal{font-size:22px;font-weight:700}.pc small{opacity:.85}
+.pc .tag{position:absolute;right:12px;top:12px;font-size:12px;background:rgba(0,0,0,.3);padding:2px 8px;border-radius:99px}
+.fake{font-size:12px;opacity:.85;margin-top:6px}
+</style></head>
+<body><div class="wrap" id="app"></div>
+<script src="_shared/ui.js"></script>
+<script>
+const TK='xmp_bank_token',WARN='<div class="warn"><b>Bu haqiqiy bank kartasi emas.</b> Bu Kundalik uchun yaratilgan ichki bank: bu yerdagi pul haqiqiy pul emas va tashqi bankka o\u2018tmaydi. Karta uchun xmp.id kerak.</div>';
+let me=null,cards=[],cfg={},tab='cards',pub={};
+window.onAuthLost=()=>{me=null;loginV()};
+const head=()=>`<h1>xmp.bank</h1><div class="nav"><a href="../id/">xmp.id</a><a href="../">Kundalik</a></div>`+WARN;
+async function loginV(){try{pub=await api('public')}catch(e){}
+ $('#app').innerHTML=head()+`<div class="card"><h3>Bankka kirish</h3><label>xmp.id raqamingiz</label><input id="id" placeholder="XMP-XXXXXXXX" autocomplete="username"><label>xmp.id paroli</label><input id="pw" type="password" autocomplete="current-password"><button id="go">Kirish</button><p class="mu">ID yo\u2018qmi? <a href="../id/">xmp.id dan ID oling</a>, so\u2018ng shu yerga ID va parolingiz bilan kiring: bank profilingiz o\u2018zi ochiladi.</p></div>`;
+ const go=async()=>{try{const j=await api('login',{id:$('#id').value,pass:$('#pw').value});store.set(TK,j.token);await load()}catch(e){toast(e.message,1)}};$('#go').onclick=go;$('#pw').onkeydown=e=>{if(e.key==='Enter')go()}}
+async function load(){try{const j=await api('me',undefined,TK);me=j.me;cards=j.cards;cfg=j.cfg;draw()}catch(e){loginV()}}
+function cardH(c){return `<div class="pc ${c.kind==='cb'?'cb':c.kind}${c.st==='frozen'||c.expired?' fr':''}"><span class="tag">${esc(c.kname)}${c.st==='frozen'?' \u00b7 muzlatilgan':''}${c.expired?' \u00b7 muddati tugagan':''}</span><small>xmp.bank</small><div class="no">${esc(c.fno)}</div><div class="bal">${som(c.bal)}</div><small>Amal qiladi: ${esc(c.exp)}</small><div class="fake">Haqiqiy bank kartasi emas</div></div>`}
+function draw(){
+ $('#app').innerHTML=head()+`<div class="row"><div><b>${esc(me.name)}</b><div class="mu">${esc(me.xid)}</div></div><div class="fit"><button class="sec" id="out">Chiqish</button></div></div>
+ <div class="tabs">${[['cards','Kartalar'],['send','O\u2018tkazma'],['hist','Tarix']].map(([k,n])=>`<button data-t="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')}</div><div id="body"></div>`;
+ $$('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;draw()});
+ $('#out').onclick=()=>{store.set(TK,'');me=null;loginV()};
+ if(tab==='cards')cardsV();else if(tab==='send')sendV();else histV()}
+function cardsV(){
+ const mains=cards.filter(c=>c.kind!=='cb').length;
+ $('#body').innerHTML=(me.complete?'':`<div class="warn"><b>Akkauntda ma\u2019lumotlarni to\u2018ldiring:</b> ${esc(me.missing.join(', '))}. <a href="../id/">xmp.id</a> da to\u2018ldirib qaytib keling, shundan keyin karta ochiladi.</div>`)+
+ (cards.length?cards.map(c=>cardH(c)+(c.kind!=='cb'?`<div class="row" style="margin-bottom:6px"><button class="sec fit" data-close="${c.no}">Kartani yopish</button></div>`:'')).join(''):'<p class="mu">Sizda hali karta yo\u2018q.</p>')+
+ (mains<2?`<div class="card"><h3>Yangi karta ochish</h3><p class="mu">Har asosiy kartaga keshbek kartasi avtomatik beriladi. Jami ${cfg.maxTransfer?'4':'4'} tagacha karta.</p><div class="row"><button data-open="n1" ${me.complete?'':'disabled'}>kundalikn1 ochish</button><button data-open="s" class="sec" ${me.complete?'':'disabled'}>kundaliks ochish</button></div></div>`:'')+
+ `<div class="card"><h3>Hisobni to\u2018ldirish</h3><p>Hisobni to\u2018ldirish uchun katta admin bilan bog\u2018laning.</p>${cfg.contact?`<p><b>${esc(cfg.contact)}</b></p>`:''}<p class="mu">Kartani muzlatishni faqat bank (katta admin) qila oladi.</p></div>`;
+ $$('[data-open]').forEach(b=>b.onclick=async()=>{try{const j=await api('card/open',{kind:b.dataset.open},TK);cards=j.cards;toast('Karta ochildi');draw()}catch(e){toast(e.message,1)}});
+ $$('[data-close]').forEach(b=>b.onclick=async()=>{const c=cards.find(x=>x.no===b.dataset.close),grp=cards.filter(x=>x.no===c.no||x.parent===c.no),tot=grp.reduce((t,x)=>t+x.bal,0);let to='';
+  if(tot>0){const others=cards.filter(x=>!grp.includes(x)&&x.st==='active'&&!x.expired);if(!others.length)return toast('Qoldiq bor, o\u2018tkazish uchun boshqa faol karta kerak',1);to=prompt('Qoldiq '+som(tot)+'. Qaysi kartaga o\u2018tkazilsin? Karta raqamini yozing:\n'+others.map(x=>x.fno).join('\n'),others[0].fno);if(!to)return;to=to.replace(/\s/g,'')}
+  if(!confirm('Karta va unga bog\u2018liq keshbek kartasi yopilsinmi?'))return;try{const j=await api('card/close',{no:c.no,to},TK);cards=j.cards;draw()}catch(e){toast(e.message,1)}})}
+function sendV(){
+ const act=cards.filter(c=>c.st==='active'&&!c.expired);
+ $('#body').innerHTML=!act.length?'<div class="card mu">Pul o\u2018tkazish uchun faol karta kerak.</div>':`<div class="card"><label>Qaysi kartadan</label><select id="fr">${act.map(c=>`<option value="${c.no}">${esc(c.kname)} \u00b7 ${esc(c.fno)} \u00b7 ${som(c.bal)}</option>`).join('')}</select>
+ <label>Qabul qiluvchi: karta raqami yoki xmp.id</label><input id="to" placeholder="2013 03.. yoki XMP-XXXXXXXX"><div id="who" class="mu"></div>
+ <label>Summa (so\u2018m)</label><input id="am" type="number" inputmode="numeric"><div id="fee" class="mu"></div><label>Izoh</label><input id="nt"><div class="row"><button class="sec" id="lk">Tekshirish</button><button id="go">Yuborish</button></div>
+ <p class="mu">Komissiya: ${cfg.feePct}% (o\u2018z kartalaringiz orasida va platforma to\u2018lovlarida yo\u2018q). Keshbek: ${cfg.cashbackPct}%.</p></div>`;
+ if(!act.length)return;
+ const fee=()=>{const a=+$('#am').value||0,f=Math.ceil(a*cfg.feePct/100);$('#fee').textContent=a?('Komissiya: '+som(f)+' \u00b7 Jami yechiladi: '+som(a+f)+' (o\u2018z kartangizga o\u2018tkazsangiz komissiya yo\u2018q)'):''};$('#am').oninput=fee;
+ $('#lk').onclick=async()=>{try{const j=await api('lookup',{to:$('#to').value},TK);$('#who').innerHTML='\u2705 <b>'+esc(j.name)+'</b> \u00b7 '+esc(j.card)+' \u00b7 '+esc(j.kind)}catch(e){$('#who').textContent='';toast(e.message,1)}};
+ $('#go').onclick=async()=>{try{const lk=await api('lookup',{to:$('#to').value},TK);if(!confirm(lk.name+' ga '+som($('#am').value)+' yuborilsinmi?'))return;const j=await api('transfer',{from:$('#fr').value,to:$('#to').value,amount:+$('#am').value,note:$('#nt').value},TK);cards=j.cards;toast('Yuborildi'+(j.tx.cashback?' \u00b7 keshbek '+som(j.tx.cashback):''));tab='hist';draw()}catch(e){toast(e.message,1)}}}
+async function histV(){
+ const j=await api('tx',undefined,TK);
+ $('#body').innerHTML=`<div class="card scroll"><table><tr><th>Vaqt<th>Nima<th style="text-align:right">Summa</tr>${j.tx.map(t=>`<tr><td class="mu">${dt(t.t)}</td><td>${esc({transfer:'O\u2018tkazma',charge:'To\u2018lov',payout:'Kelib tushdi',topup:'To\u2018ldirildi',withdraw:'Yechildi',close:'Karta yopildi'}[t.type]||t.type)}${t.toName&&!t.in?' \u2192 '+esc(t.toName):''}<div class="mu">${esc(t.note||'')}${t.fee?' \u00b7 komissiya '+som(t.fee):''}${t.cashback?' \u00b7 keshbek '+som(t.cashback):''}</div></td><td style="text-align:right" class="${t.in?'ok':''}">${t.in?'+':'\u2212'}${som(t.amount)}</td></tr>`).join('')||'<tr><td colspan=3 class="mu">Hozircha amal yo\u2018q</td></tr>'}</table></div>`}
+store.get(TK)?load():loginV();
+</script></body></html>

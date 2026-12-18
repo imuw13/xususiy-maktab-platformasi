@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>xmp.id boshqaruvi</title><link rel="stylesheet" href="_shared/base.css"></head>
+<body><div class="wrap wide" id="app"></div>
+<script src="_shared/ui.js"></script>
+<script>
+const TK='xmp_idadm_token';let q='';
+window.onAuthLost=()=>loginV();
+function loginV(){$('#app').innerHTML=`<div class="wrap"><h1>ID beruvchi</h1><div class="card"><label>Parol</label><input id="p" type="password"><button id="go">Kirish</button></div></div>`;
+ const go=async()=>{try{const j=await api('admin/login',{pass:$('#p').value});store.set(TK,j.token);main()}catch(e){toast(e.message,1)}};$('#go').onclick=go;$('#p').onkeydown=e=>{if(e.key==='Enter')go()}}
+async function main(){
+ let j;try{j=await api('admin/users?q='+encodeURIComponent(q),undefined,TK)}catch(e){return toast(e.message,1)}
+ $('#app').innerHTML=`<div class="row"><h1>ID beruvchi</h1><div class="fit"><button class="sec" id="out">Chiqish</button></div></div><div class="card"><input id="q" placeholder="ID, ism yoki telefon" value="${esc(q)}"><div class="mu">Jami ID: ${j.total}</div></div>
+ <div class="card scroll"><table><tr><th>ID<th>Ism<th>Tug\u2018ilgan<th>Telefon<th>Qurilma<th>Holat<th></tr>${j.users.map(u=>`<tr><td><b>${esc(u.xid)}</b></td><td>${esc(u.name)}</td><td>${esc(u.birth)}</td><td>${esc(u.phone)}</td><td>${u.devices}</td><td>${u.status==='blocked'?'<span class="pill err">bloklangan</span>':'<span class="pill okk">faol</span>'}</td>
+ <td><button class="sec" data-b="${esc(u.xid)}" data-on="${u.status==='blocked'?0:1}">${u.status==='blocked'?'Ochish':'Bloklash'}</button> <button class="sec" data-r="${esc(u.xid)}">Parol tiklash</button> <button class="sec" data-f="${esc(u.xid)}">Tuzatish</button></td></tr>`).join('')}</table></div>`;
+ $('#q').onchange=e=>{q=e.target.value;main()};$('#out').onclick=()=>{store.set(TK,'');loginV()};
+ $$('[data-b]').forEach(b=>b.onclick=async()=>{try{await api('admin/block',{xid:b.dataset.b,on:b.dataset.on==='1'},TK);main()}catch(e){toast(e.message,1)}});
+ $$('[data-r]').forEach(b=>b.onclick=async()=>{if(!confirm('Parol tiklansinmi? Foydalanuvchi hamma qurilmadan chiqariladi.'))return;try{const r=await api('admin/reset',{xid:b.dataset.r},TK);prompt('Vaqtinchalik parol (foydalanuvchiga bering):',r.pass)}catch(e){toast(e.message,1)}});
+ $$('[data-f]').forEach(b=>b.onclick=async()=>{const nm=prompt('To\u2018g\u2018ri ism (o\u2018zgarmasa bo\u2018sh qoldiring):');const bd=prompt('To\u2018g\u2018ri tug\u2018ilgan sana YYYY-MM-DD (o\u2018zgarmasa bo\u2018sh):');try{await api('admin/fix',{xid:b.dataset.f,name:nm||'',birth:bd||''},TK);main()}catch(e){toast(e.message,1)}})}
+store.get(TK)?main():loginV();
+</script></body></html>

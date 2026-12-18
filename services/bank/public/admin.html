@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>xmp.bank boshqaruvi</title><link rel="stylesheet" href="_shared/base.css"></head>
+<body><div class="wrap wide" id="app"></div>
+<script src="_shared/ui.js"></script>
+<script>
+const TK='xmp_bankadm_token';let q='',tab='ov';
+window.onAuthLost=()=>loginV();
+function loginV(){$('#app').innerHTML=`<div class="wrap"><h1>Bank boshqaruvi</h1><div class="card"><label>Parol</label><input id="p" type="password"><button id="go">Kirish</button></div></div>`;
+ const go=async()=>{try{const j=await api('admin/login',{pass:$('#p').value});store.set(TK,j.token);main()}catch(e){toast(e.message,1)}};$('#go').onclick=go;$('#p').onkeydown=e=>{if(e.key==='Enter')go()}}
+async function main(){
+ $('#app').innerHTML=`<div class="row"><h1>Bank boshqaruvi</h1><div class="fit"><button class="sec" id="out">Chiqish</button></div></div><div class="tabs">${[['ov','Umumiy'],['cards','Kartalar'],['tx','Amallar']].map(([k,n])=>`<button data-t="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')}</div><div id="body"></div>`;
+ $('#out').onclick=()=>{store.set(TK,'');loginV()};$$('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;main()});
+ try{if(tab==='ov')await ov();else if(tab==='cards')await cardsV();else await txV()}catch(e){toast(e.message,1)}}
+const ask=(t,d)=>prompt(t,d||'');
+async function ov(){const j=await api('admin/overview',undefined,TK),c=j.cfg;
+ $('#body').innerHTML=`<div class="grid"><div class="stat"><span class="mu">Asosiy karta</span><b>${som(j.sup.bal)}</b><span class="mu">${esc(j.sup.fno)}</span></div><div class="stat"><span class="mu">Komissiya kartasi</span><b>${som(j.fee.bal)}</b><span class="mu">${esc(j.fee.fno)}</span></div><div class="stat"><span class="mu">Foydalanuvchi kartalarida</span><b>${som(j.inCards)}</b><span class="mu">${j.cards} ta karta</span></div><div class="stat"><span class="mu">Foydalanuvchi / amal</span><b>${j.users} / ${j.tx}</b></div></div>
+ <div class="card"><h3>Sozlamalar</h3><div class="row"><div><label>Komissiya %</label><input id="fp" value="${c.feePct}"></div><div><label>Keshbek %</label><input id="cp" value="${c.cashbackPct}"></div><div><label>Eng kam o\u2018tkazma</label><input id="mn" value="${c.minTransfer}"></div><div><label>Eng ko\u2018p o\u2018tkazma</label><input id="mx" value="${c.maxTransfer}"></div></div><label>Aloqa (hisobni to\u2018ldirish uchun foydalanuvchiga ko\u2018rsatiladi)</label><input id="ct" value="${esc(c.contact)}"><button id="sv">Saqlash</button></div>
+ <div class="card"><h3>Asosiy yoki komissiya kartasidan to\u2018lash</h3><div class="row"><div><label>Qayerdan</label><select id="pf"><option value="sup">Asosiy karta</option><option value="fee">Komissiya kartasi</option></select></div><div><label>Karta raqami</label><input id="pt"></div><div><label>Summa</label><input id="pa" type="number"></div><div><label>Izoh</label><input id="pn"></div></div><button id="pay">To\u2018lash</button></div>`;
+ $('#sv').onclick=async()=>{try{await api('admin/cfg',{feePct:$('#fp').value,cashbackPct:$('#cp').value,minTransfer:$('#mn').value,maxTransfer:$('#mx').value,contact:$('#ct').value},TK);toast('Saqlandi')}catch(e){toast(e.message,1)}};
+ $('#pay').onclick=async()=>{try{await api('admin/pay',{from:$('#pf').value,to:$('#pt').value,amount:+$('#pa').value,note:$('#pn').value},TK);toast('To\u2018landi');main()}catch(e){toast(e.message,1)}}}
+async function cardsV(){const j=await api('admin/cards?q='+encodeURIComponent(q),undefined,TK);
+ $('#body').innerHTML=`<div class="card"><input id="q" placeholder="Karta raqami, ID yoki ism" value="${esc(q)}"></div><div class="card scroll"><table><tr><th>Karta<th>Egasi<th>Qoldiq<th>Muddat<th>Holat<th></tr>${j.cards.map(c=>`<tr><td>${esc(c.fno)}<div class="mu">${esc(c.kname)}</div></td><td>${esc(c.oname)}<div class="mu">${esc(c.owner)}</div></td><td>${som(c.bal)}</td><td>${esc(c.exp)}${c.expired?' <span class="pill err">tugagan</span>':''}</td><td>${c.st==='frozen'?'<span class="pill err">muzlatilgan</span>':c.st==='closed'?'yopilgan':'<span class="pill okk">faol</span>'}</td>
+ <td>${c.kind==='cb'?'':`<button class="sec" data-tp="${c.no}">To\u2018ldirish</button> <button class="sec" data-wd="${c.no}">Yechish</button> `}<button class="sec" data-fz="${c.no}" data-on="${c.st==='frozen'?0:1}">${c.st==='frozen'?'Muzlatishni bekor qilish':'Muzlatish'}</button></td></tr>`).join('')}</table></div>`;
+ $('#q').onchange=e=>{q=e.target.value;main()};
+ const op=(a,sel,fields)=>$$(sel).forEach(b=>b.onclick=async()=>{const v=ask(a+' summasi (so\u2018m):');if(!v)return;const n=ask('Izoh:');try{await api(fields,{card:b.dataset.tp||b.dataset.wd,amount:+v,note:n||''},TK);toast('Bajarildi');main()}catch(e){toast(e.message,1)}});
+ op('To\u2018ldirish','[data-tp]','admin/topup');op('Yechish','[data-wd]','admin/withdraw');
+ $$('[data-fz]').forEach(b=>b.onclick=async()=>{if(!confirm('Karta (va keshbek kartasi) '+(b.dataset.on==='1'?'muzlatilsinmi? Undagi pul qotadi.':'qayta ochilsinmi?')))return;try{await api('admin/freeze',{card:b.dataset.fz,on:b.dataset.on==='1'},TK);main()}catch(e){toast(e.message,1)}})}
+async function txV(){const j=await api('admin/tx?limit=200',undefined,TK);
+ $('#body').innerHTML=`<div class="card scroll"><table><tr><th>Vaqt<th>Tur<th>Kimdan<th>Kimga<th>Summa<th>Komissiya<th>Keshbek<th>Izoh</tr>${j.tx.map(t=>`<tr><td class="mu">${dt(t.t)}</td><td>${esc(t.type)}</td><td class="mu">${esc(t.from)}</td><td class="mu">${esc(t.to)}</td><td>${som(t.amount)}</td><td>${t.fee||''}</td><td>${t.cashback||''}</td><td class="mu">${esc(t.note||'')}</td></tr>`).join('')}</table></div>`}
+store.get(TK)?main():loginV();
+</script></body></html>
