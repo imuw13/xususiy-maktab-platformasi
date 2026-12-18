@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Boshqaruv markazi</title><link rel="stylesheet" href="_shared/base.css"></head>
+<body><div class="wrap wide" id="app"></div>
+<script src="_shared/ui.js"></script>
+<script>
+const TK='xmp_owner';let tab='sum',timer=null,F={svc:'',type:'',q:'',user:''},days=7;
+const TYPES={login:['Kirdi','okk'],login_fail:['Xato kirish','err'],error:['Xato','err'],security:['Xavfsizlik','wn'],action:['Harakat','']};
+const pill=t=>{const x=TYPES[t]||[t,''];return `<span class="pill ${x[1]}">${esc(x[0])}</span>`};
+window.onAuthLost=()=>{clearInterval(timer);loginV()};
+function loginV(){$('#app').innerHTML=`<div class="wrap"><h1>Boshqaruv markazi</h1><p class="mu">Faqat platforma egasi uchun.</p><div class="card"><label>Login</label><input id="l" autocomplete="username"><label>Parol</label><input id="p" type="password" autocomplete="current-password"><button id="go">Kirish</button></div></div>`;
+ const go=async()=>{try{const j=await api('login',{login:$('#l').value,pass:$('#p').value});store.set(TK,j.token);main()}catch(e){toast(e.message,1)}};
+ $('#go').onclick=go;$('#p').onkeydown=e=>{if(e.key==='Enter')go()}}
+function main(){
+ $('#app').innerHTML=`<div class="row" style="align-items:center"><h1>Boshqaruv markazi</h1><div class="fit"><button class="sec" id="pw">Parol</button> <button class="sec" id="out">Chiqish</button></div></div>
+ <div class="tabs">${[['sum','Umumiy'],['log','Jurnal'],['usr','Foydalanuvchilar']].map(([k,n])=>`<button data-t="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')}</div><div id="body"></div>`;
+ $$('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;main()});
+ $('#out').onclick=()=>{store.set(TK,'');clearInterval(timer);loginV()};
+ $('#pw').onclick=async()=>{const o=prompt('Eski parol:');if(!o)return;const n=prompt('Yangi parol (kamida 10 belgi):');if(!n)return;try{await api('password',{old:o,pass:n},TK);toast('Parol o\u2018zgartirildi')}catch(e){toast(e.message,1)}};
+ clearInterval(timer);draw();timer=setInterval(()=>{if(!document.hidden&&!(document.activeElement&&/INPUT|SELECT/.test(document.activeElement.tagName)))draw()},10000)}
+async function draw(){try{if(tab==='sum')await sumV();else if(tab==='log')await logV();else await usrV()}catch(e){toast(e.message,1)}}
+async function sumV(){const j=await api('summary',undefined,TK),d=j.day;
+ const hs=Object.entries(j.health).map(([n,h])=>`<tr><td>${esc(n)}</td><td>${h.up?'<span class="ok">ishlayapti</span>':'<b class="bad">to\u2018xtagan</b>'}</td><td class="mu">${h.ms} ms</td><td class="mu">${dt(h.t)}</td></tr>`).join('');
+ const sv=Object.entries(j.bySvc).map(([n,b])=>`<tr><td>${esc(n)}</td><td>${b.n}</td><td class="${b.err?'bad':''}">${b.err}</td></tr>`).join('');
+ $('#body').innerHTML=(j.alerts.length?j.alerts.map(a=>`<div class="warn" style="${a.level==='bad'?'border-color:var(--bad);color:var(--bad)':''}">\u26a0 ${esc(a.msg)}</div>`).join(''):'<div class="card ok">\u2705 Hozir shubhali narsa yo\u2018q</div>')+
+ `<div class="grid"><div class="stat"><span class="mu">Hozir faol (15 daq)</span><b>${j.online}</b></div><div class="stat"><span class="mu">Kirishlar (24 soat)</span><b>${d.login||0}</b></div><div class="stat"><span class="mu">Noto\u2018g\u2018ri kirish</span><b class="${d.login_fail?'bad':''}">${d.login_fail||0}</b></div><div class="stat"><span class="mu">Xatolar</span><b class="${d.error?'bad':''}">${d.error||0}</b></div><div class="stat"><span class="mu">Harakatlar</span><b>${d.action||0}</b></div><div class="stat"><span class="mu">Kuzatilgan foydalanuvchi</span><b>${j.users}</b></div></div>
+ <div class="card"><h3>Xizmatlar holati</h3><table>${hs||'<tr><td class="mu">Xizmat ulanmagan</td></tr>'}</table></div>
+ <div class="card"><h3>Xizmatlar bo\u2018yicha (24 soat)</h3><table><tr><th>Xizmat<th>Voqea<th>Xato</tr>${sv}</table></div>`}
+async function logV(){const qs=Object.entries(F).filter(([k,v])=>v).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&'),j=await api('events?limit=200&'+qs,undefined,TK);
+ const keep=document.activeElement&&document.activeElement.id;
+ $('#body').innerHTML=`<div class="card"><div class="row"><div><label>Xizmat</label><select id="fs"><option value="">Hammasi</option>${['kundalik','id','bank','psixologik','bsbchsb','boshqaruv'].map(x=>`<option ${F.svc===x?'selected':''}>${x}</option>`).join('')}</select></div>
+ <div><label>Turi</label><select id="ft"><option value="">Hammasi</option>${Object.keys(TYPES).map(x=>`<option value="${x}" ${F.type===x?'selected':''}>${TYPES[x][0]}</option>`).join('')}</select></div>
+ <div><label>Qidirish</label><input id="fq" value="${esc(F.q)}" placeholder="ism, ID, IP, matn"></div></div></div>
+ <div class="card scroll"><table><tr><th>Vaqt<th>Xizmat<th>Tur<th>Kim<th>IP<th>Nima</tr>${j.events.map(e=>`<tr><td class="mu">${dt(e.t)}</td><td>${esc(e.svc)}</td><td>${pill(e.type)}</td><td>${esc(e.user)} <span class="mu">${esc(e.role||'')}</span></td><td class="mu">${esc(e.ip)}</td><td>${esc(e.msg)}</td></tr>`).join('')||'<tr><td colspan=6 class="mu">Hozircha voqea yo\u2018q</td></tr>'}</table></div>`;
+ $('#fs').onchange=e=>{F.svc=e.target.value;draw()};$('#ft').onchange=e=>{F.type=e.target.value;draw()};$('#fq').onchange=e=>{F.q=e.target.value;draw()};if(keep==='fq')$('#fq').focus()}
+async function usrV(){const j=await api('users?days='+days,undefined,TK);
+ $('#body').innerHTML=`<div class="card"><div class="row"><div><label>Necha kundan beri kirmagan \u00abfaolsiz\u00bb hisoblansin</label><select id="dy">${[1,3,7,14,30,90].map(x=>`<option ${x===days?'selected':''}>${x}</option>`).join('')}</select></div><div class="mu">Faolsiz: <b>${j.inactive}</b> / ${j.users.length}</div></div></div>
+ <div class="card scroll"><table><tr><th>Xizmat<th>Foydalanuvchi<th>Rol<th>Oxirgi faollik<th>Kirishlar<th>Harakat<th>Holat</tr>${j.users.map(u=>`<tr><td>${esc(u.svc)}</td><td>${esc(u.user)}</td><td class="mu">${esc(u.role||'')}</td><td class="mu">${dt(u.last)}</td><td>${u.logins}</td><td>${u.n}</td><td>${u.inactive?'<span class="pill wn">faolsiz</span>':'<span class="pill okk">faol</span>'}</td></tr>`).join('')||'<tr><td colspan=7 class="mu">Hozircha ma\u2019lumot yo\u2018q</td></tr>'}</table></div>`;
+ $('#dy').onchange=e=>{days=+e.target.value;draw()}}
+store.get(TK)?main():loginV();
+</script></body></html>

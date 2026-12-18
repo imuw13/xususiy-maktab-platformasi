@@ -1,0 +1,25 @@
+# Render (yoki shunga o'xshash Node xizmati) uchun: hamma xizmat bitta konteynerda, lekin alohida jarayon va alohida ma'lumot papkasida.
+# Parollarni Render panelida o'zingiz kiriting (repoga yozmang). Doimiy disk pullik rejada bo'ladi.
+services:
+  - type: web
+    name: kundalik-platforma
+    runtime: node
+    plan: starter
+    buildCommand: "true"
+    startCommand: node start-all.js
+    healthCheckPath: /id/health
+    envVars:
+      - { key: TRUST_PROXY, value: "1" }
+      - { key: PLATFORM_DATA, value: /var/data/platform }
+      - { key: KUNDALIK_DATA, value: /var/data/kundalik }
+      - { key: PLATFORM_KEY, generateValue: true }
+      - { key: OWNER_PASSWORD, sync: false }
+      - { key: ID_ADMIN_PASSWORD, sync: false }
+      - { key: BANK_ADMIN_PASSWORD, sync: false }
+      - { key: ADMIN_PASSWORD, sync: false }
+      - { key: SUPER_PASSWORD, sync: false }
+      - { key: SUPER_LOGIN, sync: false }
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1

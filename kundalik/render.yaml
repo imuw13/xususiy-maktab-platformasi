@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: kundalik
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: DATA_DIR
+        value: /var/data
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SUPER_PASSWORD
+        sync: false
+      - key: SUPER_LOGIN
+        sync: false
+    disk:
+      name: kundalik-data
+      mountPath: /var/data
+      sizeGB: 1

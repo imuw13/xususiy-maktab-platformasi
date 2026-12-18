@@ -1,0 +1,9 @@
+{
+  "name": "kundalik-platforma",
+  "version": "51.0.0",
+  "private": true,
+  "description": "Kundalik + xmp.id + xmp.bank + boshqaruv markazi",
+  "main": "start-all.js",
+  "scripts": { "start": "node start-all.js", "test": "node tests/platform.test.js" },
+  "engines": { "node": ">=20" }
+}

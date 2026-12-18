@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>xmp.id</title><link rel="stylesheet" href="_shared/base.css"></head>
+<body><div class="wrap" id="app"></div>
+<script src="_shared/ui.js"></script>
+<script>
+const TK='xmp_id_token',WARN='<div class="warn" id="warn"><b>Bu sizning shaxsiy hujjatingiz emas.</b> Bu Kundalik platformasi uchun yaratilgan ID. U davlat hujjati (pasport, MyID) o\u2018rnini bosmaydi.</div>';
+let me=null,dev=devId(),mode='login';
+window.onAuthLost=()=>{me=null;authV()};
+const head=()=>`<h1>xmp.id</h1><p class="mu">Kundalik platformasi yagona ID si</p>`+WARN;
+function authV(){
+ $('#app').innerHTML=head()+`<div class="tabs"><button data-m="login" class="${mode==='login'?'on':''}">Kirish</button><button data-m="reg" class="${mode==='reg'?'on':''}">ID olish</button></div>
+ <div class="card">${mode==='login'?`<label>ID yoki telefon</label><input id="id" placeholder="XMP-XXXXXXXX" autocomplete="username"><label>Parol</label><input id="pw" type="password" autocomplete="current-password"><button id="go">Kirish</button><p class="mu">Telefoningizda saqlanmagan bo\u2018lsa ham, ID va o\u2018zingiz qo\u2018ygan parol bilan istalgan qurilmadan kirasiz.</p>`
+ :`<label>Ism va familiya</label><input id="nm" autocomplete="name"><label>Tug\u2018ilgan sana</label><input id="bd" type="date"><label>Telefon</label><input id="ph" type="tel" placeholder="+998 90 123 45 67"><label>Manzil (ixtiyoriy)</label><input id="ad"><label>Parol (kamida 8 belgi)</label><input id="pw" type="password" autocomplete="new-password"><button id="go">ID olish</button>`}</div>`;
+ $$('.tabs button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;authV()});
+ $('#go').onclick=async()=>{try{
+  const j=mode==='login'?await api('login',{id:$('#id').value,pass:$('#pw').value,dev}):await api('register',{name:$('#nm').value,birth:$('#bd').value,phone:$('#ph').value,addr:$('#ad').value,pass:$('#pw').value,dev});
+  store.set(TK,j.token);me=j.me;await load(mode==='reg')}catch(e){toast(e.message,1)}}}
+async function load(fresh){try{const j=await api('me',undefined,TK);me=j.me;dev=j.dev||dev;profV(fresh)}catch(e){authV()}}
+function profV(fresh){
+ const d=me.devices||[],c=me.certs||[];
+ $('#app').innerHTML=head()+(fresh?`<div class="card" style="border-color:var(--ok)"><b class="ok">ID tayyor!</b> Uni yozib oling. Parol esa faqat sizda qoladi.</div>`:'')+
+ `<div class="card"><div class="mu">Sizning ID raqamingiz</div><div class="bigid">${esc(me.xid)}</div><h2 style="margin-top:10px">${esc(me.name)}</h2><div class="mu">Tug\u2018ilgan sana: ${esc(me.birth)} \u00b7 Telefon: ${esc(me.phone)}</div>${me.addr?`<div class="mu">Manzil: ${esc(me.addr)}</div>`:''}</div>
+ <div class="card"><h3>Xizmatlar</h3><div class="row"><a class="fit" href="../bank/"><button>\ud83c\udfe6 xmp.bank</button></a><a class="fit" href="../psixologik/"><button class="sec">\ud83e\udde0 Psixologik test</button></a><a class="fit" href="../bsbchsb/"><button class="sec">\ud83d\udcdd BSB / CHSB</button></a><a class="fit" href="../"><button class="sec">\ud83d\udcd8 Kundalik</button></a></div><p class="mu">Bankka va boshqa xizmatlarga shu ID va parol bilan kirasiz.</p></div>
+ <div class="card"><h3>Mening sertifikat va natijalarim</h3>${c.length?`<table>${c.map(x=>`<tr><td>${esc(x.title)}<div class="mu">${esc(x.svc)} \u00b7 ${esc(x.date)}${x.expires?' \u00b7 muddati: '+esc(x.expires):''}</div></td><td>${x.score?esc(x.score)+' ball':''}</td></tr>`).join('')}</table>`:'<p class="mu">Hozircha yo\u2018q. Olingan sertifikatlar va imtihon natijalari shu yerda ko\u2018rinadi.</p>'}</div>
+ <div class="card"><h3>Ma\u2019lumotlarim</h3><label>Telefon</label><input id="ph" value="${esc(me.phone)}"><label>Manzil</label><input id="ad" value="${esc(me.addr)}"><button id="sv">Saqlash</button><p class="mu">Ism va tug\u2018ilgan sanani faqat ID beruvchi o\u2018zgartiradi.</p></div>
+ <div class="card"><h3>Qurilmalarim</h3><table>${d.map(x=>`<tr><td>${esc((x.ua||'').slice(0,60))||'qurilma'}${x.id===dev?' <span class="pill okk">shu</span>':''}<div class="mu">${dt(x.last)} \u00b7 ${esc(x.ip||'')}</div></td><td>${x.id===dev?'':`<button class="sec" data-rm="${esc(x.id)}">Chiqarish</button>`}</td></tr>`).join('')}</table></div>
+ <div class="card"><h3>Parolni o\u2018zgartirish</h3><label>Eski parol</label><input id="o" type="password"><label>Yangi parol</label><input id="n" type="password"><button id="cp" class="sec">O\u2018zgartirish</button></div>
+ <button class="sec" id="out">Chiqish</button>`;
+ $('#sv').onclick=async()=>{try{const j=await api('me/update',{phone:$('#ph').value,addr:$('#ad').value},TK);me=Object.assign(me,j.me);toast('Saqlandi')}catch(e){toast(e.message,1)}};
+ $$('[data-rm]').forEach(b=>b.onclick=async()=>{try{await api('me/device/remove',{dev:b.dataset.rm},TK);load()}catch(e){toast(e.message,1)}});
+ $('#cp').onclick=async()=>{try{await api('me/password',{old:$('#o').value,pass:$('#n').value},TK);toast('Parol o\u2018zgartirildi');load()}catch(e){toast(e.message,1)}};
+ $('#out').onclick=async()=>{try{await api('logout',{},TK)}catch(e){}store.set(TK,'');me=null;authV()}}
+store.get(TK)?load():authV();
+</script></body></html>

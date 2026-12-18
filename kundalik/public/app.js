@@ -1881,3 +1881,9 @@ if(!plan.length)return;made.groups++;
 plan.forEach(p=>{no=p.type==='BSB'?no+1:1;const x={id:uid(),no,cid:gr.cid,sub:gr.sub,type:p.type,date:p.date,q,time:'10:00',max:p.max,qs:[],key:[],open:false,od:'',by:S.u.id,auto:1,tops:p.tops.map(t=>t.text).slice(0,40)},bq=makeQs(x);if(bq){x.qs=bq.q;x.key=bq.k}else made.noq++;db.exams.push(x);p.type==='BSB'?made.bsb++:made.chsb++})});
 if(!made.groups)return alert('Yaratiladigan yangi imtihon yo‘q: mavzulardan imtihonlar allaqachon yaratilgan yoki ballar to‘lgan, yoki mavzu yetarli emas (kamida 2 ta mavzu kerak).');
 S.exq=String(q);save();render();alert('✅ Yaratildi: '+made.bsb+' ta BSB, '+made.chsb+' ta CHSB ('+made.groups+' ta sinf-fan).'+(made.noq?'\n'+made.noq+' tasida tayyor savol bankida yo‘q: «Savollar» tugmasi bilan savollarni yozing.':''))}
+
+/* ---- Platforma (xmp.id, xmp.bank, psixologik, BSB/CHSB, boshqaruv): shlyuz orqali ochilsa havolalar chiqadi ---- */
+function platCard(){if(!S.plat||!S.u)return '';const su=S.u.role==='super';
+return `<div class="card"><h3>🌐 Kundalik platformasi</h3><p class="mu">Alohida saytlar: ID, bank, psixologik test, BSB/CHSB. Ularga ID bilan kirasiz.</p><div class="row"><a class="fit" href="/id/"><button class="sec">🆔 xmp.id</button></a><a class="fit" href="/bank/"><button class="sec">🏦 xmp.bank</button></a><a class="fit" href="/psixologik/"><button class="sec">🧠 Psixologik</button></a><a class="fit" href="/bsbchsb/"><button class="sec">📝 BSB/CHSB</button></a>${su?'<a class="fit" href="/boshqaruv/"><button>🛡 Boshqaruv markazi</button></a>':''}</div></div>`}
+(function(){for(const k of ['Profil','Boshqaruv']){const f=V[k];if(typeof f==='function')V[k]=function(){return platCard()+f.apply(this,arguments)}}})();
+fetch('/id/health').then(r=>r.json()).then(j=>{if(j&&j.svc==='id'){S.plat=true;if(S.u&&typeof render==='function')render()}}).catch(()=>{});
